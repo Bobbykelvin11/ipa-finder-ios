@@ -348,7 +348,7 @@ public final class Resolver: @unchecked Sendable {
     static func mentions(_ repo: GHRepo, _ term: String) -> Bool {
         let t = LinkClassifier.normalize(term)
         guard !t.isEmpty else { return false }
-        let hay = LinkClassifier.normalize(repo.name + " " + (repo.description ?? "") + " " + (repo.topics ?? []).joined(separator: " "))
+        let hay = LinkClassifier.normalize(repo.name + " " + (repo.description ?? ""))
         return hay.contains(t)
     }
 
@@ -393,7 +393,7 @@ public final class Resolver: @unchecked Sendable {
                 let rels = try await github.releases(repo.owner.login, repo.name, perPage: 5)
                 let ipas = GitHubParse.ipaCandidates(from: rels, repo: repo.full_name, appName: repo.name, trust: isDev ? .official : .unofficial, limit: 2)
                 r.candidates += ipas
-                if ipas.isEmpty, ["Swift", "Objective-C", "Dart", "TypeScript", "JavaScript", "C++"].contains(repo.language ?? ""), let u = URL(string: repo.html_url) {
+                if ipas.isEmpty, ["Swift", "Objective-C", "Dart"].contains(repo.language ?? ""), let u = URL(string: repo.html_url) {
                     r.related.append(RelatedLink(title: repo.full_name, subtitle: "Open-source project (\(repo.language ?? "")) · ★\(repo.stargazers_count ?? 0) – tap to check if it can be built", url: u, kind: .repo))
                 }
             }

@@ -10,6 +10,23 @@ resolver.onStep = { FileHandle.standardError.write(("  … " + $0 + "\n").data(u
 
 let sem = DispatchSemaphore(value: 0)
 Task {
+    // swift run ipafinder-probe --factory <build_id>   (checks run lookup, steps and the release IPA like the app does)
+    if args.first == "--factory", args.count > 1 {
+        let f = FactoryClient(config: FactoryConfig(), http: URLSessionHTTPClient(), token: token)
+        do {
+            let run = try await f.findRun(buildID: args[1])
+            print("run:", run.map { "\($0.id) \($0.status) \($0.conclusion ?? "-") \($0.htmlURL?.absoluteString ?? "")" } ?? "not found")
+            if let run {
+                let steps = try await f.steps(runID: run.id)
+                let p = FactoryClient.progress(steps: steps, run: run)
+                print("steps: \(steps.count) progress: \(Int(p.fraction * 100))% current: \(p.current) failed: \(p.failedStep ?? "-")")
+            }
+            if let ipa = try await f.builtIPA(buildID: args[1], name: "probe") {
+                print("ipa: \(ipa.fileName) \(ipa.sizeBytes ?? 0) bytes \(ipa.downloadURL)")
+            } else { print("ipa: none") }
+        } catch { print("error:", error.localizedDescription) }
+        sem.signal(); return
+    }
     for a in args {
         let r = await resolver.resolve(a)
         print("==== \(a)")

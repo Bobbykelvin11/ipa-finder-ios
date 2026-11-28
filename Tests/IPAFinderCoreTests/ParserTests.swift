@@ -7,6 +7,7 @@ final class ParserTests: XCTestCase {
         [{"tag_name":"v2.0","html_url":"https://github.com/o/r/releases/tag/v2.0","draft":false,"prerelease":true,"published_at":"2026-11-01T00:00:00Z",
           "assets":[{"name":"App-2.0.ipa","size":5000,"browser_download_url":"https://github.com/o/r/releases/download/v2.0/App-2.0.ipa"},
                     {"name":"App-2.0.apk","size":5000,"browser_download_url":"https://github.com/o/r/releases/download/v2.0/App-2.0.apk"},
+                    {"name":"App-visionOS.ipa","size":5000,"browser_download_url":"https://github.com/o/r/releases/download/v2.0/App-visionOS.ipa"},
                     {"name":"App++-cracked.ipa","size":5000,"browser_download_url":"https://github.com/o/r/releases/download/v2.0/App++-cracked.ipa"}]},
          {"tag_name":"v3.0-draft","draft":true,"assets":[{"name":"Draft.ipa","browser_download_url":"https://github.com/o/r/releases/download/x/Draft.ipa"}]},
          {"tag_name":"v1.0","draft":false,"assets":[{"name":"App-1.0.ipa","size":4000,"browser_download_url":"https://github.com/o/r/releases/download/v1.0/App-1.0.ipa"}]}]

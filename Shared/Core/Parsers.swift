@@ -63,6 +63,9 @@ public enum GitHubParse {
             for a in r.assets where a.name.lowercased().hasSuffix(".ipa") {
                 guard let u = URL(string: a.browser_download_url), !Blocklist.isBlocked(url: u) else { continue }
                 if Blocklist.isSuspicious(a.name) { continue }
+                let lower = a.name.lowercased()
+                // iPhone IPAs only (skip visionOS / tvOS / macOS builds)
+                if ["visionos", "tvos", "watchos", "macos", "-mac.", "catalyst"].contains(where: { lower.contains($0) }) { continue }
                 let key = a.name.lowercased()
                     .replacingOccurrences(of: r.tag_name.lowercased(), with: "")
                     .replacingOccurrences(of: #"[0-9._-]+"#, with: "", options: .regularExpression)
