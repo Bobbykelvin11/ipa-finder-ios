@@ -18,6 +18,9 @@ public final class Resolver: @unchecked Sendable {
 
     func step(_ s: String) { onStep?(s) }
 
+    /// The curated AltStore / SideStore sources, fetched in parallel and cached for 30 minutes.
+    func loadSources() async -> [(String, [AltSourceApp])] { await sourceCache.load(sources, http: http) }
+
     public static let encryptedNote = "App Store apps are encrypted with Apple's FairPlay DRM and locked to the buyer's Apple ID, so they can't be downloaded or converted into an IPA. IPA Finder only offers copies the developer published themselves, or open-source builds."
     public static let androidNote = "Android apps (APK/AAB) can't be converted into an iPhone app – an IPA has to be built from iOS source code. If the app is open source and made with Flutter or React Native, IPA Finder can build it; otherwise it looks for an iOS version or an open-source alternative."
 

@@ -27,6 +27,24 @@ Task {
         } catch { print("error:", error.localizedDescription) }
         sem.signal(); return
     }
+    // swift run ipafinder-probe --ask "free video editor"   (GROQ_API_KEY optional)
+    if args.first == "--ask" {
+        var planners: [QueryPlanner] = []
+        if let k = ProcessInfo.processInfo.environment["IPAFINDER_GROQ_KEY"], !k.isEmpty { planners.append(GroqPlanner(http: URLSessionHTTPClient(), apiKey: k)) }
+        let smart = SmartSearch(resolver: resolver, planners: planners)
+        for q in args.dropFirst() {
+            let t0 = Date()
+            let snap = await smart.run(q) { s in FileHandle.standardError.write(("  … " + s.progressLine + "\n").data(using: .utf8)!) }
+            print("==== ask: \(q)  [\(snap.plan?.engine ?? "-")] \(String(format: "%.1f", Date().timeIntervalSince(t0)))s")
+            if let p = snap.plan { print("  intent: \(p.intent)\n  queries: \(p.queries)\n  apps: \(p.apps) ref: \(p.reference ?? "-")") }
+            for l in SearchLane.allCases { print("  lane \(l.title): \(snap.lanes[l]!.status) found \(snap.lanes[l]!.found)") }
+            for h in snap.hits {
+                print("  [\(h.tier.label)] \(h.title) ★\(h.stars.map(String.init) ?? "-") upd \(h.updated ?? "-") size \(h.sizeBytes.map { "\($0 / 1000) KB" } ?? "-") score \(Int(h.score))\n      \(h.summary)\n      \(h.candidate?.downloadURL.absoluteString ?? h.build?.repoURL.absoluteString ?? h.storeURL?.absoluteString ?? "")")
+            }
+            for n in snap.notes { print("  note: \(n)") }
+        }
+        sem.signal(); return
+    }
     for a in args {
         let r = await resolver.resolve(a)
         print("==== \(a)")

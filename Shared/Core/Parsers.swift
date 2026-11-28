@@ -18,6 +18,7 @@ public struct GHRepo: Decodable, Hashable, Sendable {
     public var owner: Owner
     public var homepage: String?
     public var topics: [String]?
+    public var pushed_at: String?
 }
 
 public struct GHAsset: Decodable, Hashable, Sendable {
@@ -100,6 +101,10 @@ public struct ITunesApp: Decodable, Hashable, Sendable {
     public var primaryGenreName: String?
     public var version: String?
     public var description: String?
+    public var fileSizeBytes: String?
+    public var currentVersionReleaseDate: String?
+    public var userRatingCount: Int?
+    public var averageUserRating: Double?
 }
 
 public enum ITunesParse {
