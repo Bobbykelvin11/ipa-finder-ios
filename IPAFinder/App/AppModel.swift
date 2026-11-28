@@ -11,6 +11,10 @@ final class AppModel: ObservableObject {
     @Published var isResolving = false
     @Published var step = ""
     @Published var result: ResolveResult?
+    /// The AI search ("free video editor") – live snapshot while it runs, final ranked answer when done.
+    @Published var smart: SmartSnapshot?
+    @Published var isAsking = false
+    @Published var hasGroqKey = Keychain.read(account: Keychain.groqAccount) != nil
     @Published var hasToken = Keychain.read() != nil
     @Published var factory: FactoryConfig = Storage.load(FactoryConfig.self, "factory.json") ?? FactoryConfig() {
         didSet { Storage.save(factory, "factory.json") }
@@ -23,6 +27,8 @@ final class AppModel: ObservableObject {
     let downloads = DownloadManager()
     let builds = BuildManager()
     private var resolveTask: Task<Void, Never>?
+    private var askTask: Task<Void, Never>?
+    private var askRun = 0
 
     init() {
         builds.history = history
@@ -36,7 +42,7 @@ final class AppModel: ObservableObject {
         let pb = UIPasteboard.general
         if let u = pb.url { input = u.absoluteString }
         else if let s = pb.string { input = s.trimmingCharacters(in: .whitespacesAndNewlines) }
-        if !input.isEmpty { resolve() }
+        if !input.isEmpty { ask() }
     }
 
     func resolve(_ text: String? = nil) {
@@ -44,6 +50,7 @@ final class AppModel: ObservableObject {
         let query = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         resolveTask?.cancel()
+        askTask?.cancel(); askRun += 1; isAsking = false; smart = nil
         isResolving = true
         result = nil
         step = "Starting…"
@@ -64,12 +71,77 @@ final class AppModel: ObservableObject {
 
     func cancelResolve() { resolveTask?.cancel(); isResolving = false }
 
+    // MARK: Ask AI
+
+    /// One box for everything: a link goes to the resolver, a plain-language need goes to the AI search. No extra taps.
+    func ask(_ text: String? = nil) {
+        if let text { input = text }
+        let q = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        if let kind = LinkClassifier.classify(text: q), case .search = kind { startSmartSearch(q) } else { resolve(q) }
+    }
+
+    private func startSmartSearch(_ q: String) {
+        resolveTask?.cancel(); askTask?.cancel()
+        isResolving = false; result = nil
+        askRun += 1
+        let run = askRun
+        smart = SmartSnapshot(query: q)
+        isAsking = true
+        tab = .find
+        let http = URLSessionHTTPClient()
+        let resolver = Resolver(http: http, githubToken: Keychain.read(), sources: sources)
+        let engine = SmartSearch(resolver: resolver, planners: AIEngines.planners(http: http))
+        askTask = Task {
+            let done = await engine.run(q) { snap in
+                Task { @MainActor in
+                    guard self.askRun == run, self.smart?.finished != true else { return }
+                    self.smart = snap
+                }
+            }
+            guard self.askRun == run, !Task.isCancelled else { return }
+            self.smart = done
+            self.isAsking = false
+            if !done.refused {
+                let best = done.hits.first
+                self.history.add(HistoryItem(kind: .found, title: "Ask AI: \(q)", input: q, candidate: best?.candidate,
+                                             detail: done.hits.isEmpty ? "Nothing found" : "\(done.found) result(s) · best: \(best?.title ?? "")"))
+            }
+        }
+    }
+
+    func cancelAsk() {
+        askTask?.cancel(); askRun += 1; isAsking = false
+        if var s = smart { s.finished = true; smart = s }
+    }
+
+    func clearSearch() { cancelResolve(); askTask?.cancel(); askRun += 1; isAsking = false; smart = nil; result = nil; input = "" }
+
+    // MARK: Groq key (optional)
+
+    func saveGroqKey(_ k: String) {
+        let t = k.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        _ = Keychain.save(t, account: Keychain.groqAccount)
+        hasGroqKey = Keychain.read(account: Keychain.groqAccount) != nil
+        objectWillChange.send()
+    }
+
+    func deleteGroqKey() {
+        Keychain.delete(account: Keychain.groqAccount); hasGroqKey = false; objectWillChange.send()
+    }
+
+    func testGroqKey() async -> Result<Void, Error> {
+        guard let k = Keychain.read(account: Keychain.groqAccount) else { return .failure(SmartError.noKey) }
+        return await GroqPlanner(http: URLSessionHTTPClient(), apiKey: k).test()
+    }
+
     /// ipafinder://open?url=<link>  (from the share extension) or ipafinder://<anything>
     func handleIncoming(_ url: URL) {
         guard url.scheme?.lowercased() == "ipafinder" else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if let link = items.first(where: { $0.name == "url" || $0.name == "q" })?.value, !link.isEmpty {
-            resolve(link)
+            ask(link)
         } else if url.host == "paste" {
             pasteFromClipboard()
         }

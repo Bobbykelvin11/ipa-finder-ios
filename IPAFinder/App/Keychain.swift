@@ -5,9 +5,11 @@ import Security
 enum Keychain {
     static let service = "com.bobbymedia.ipafinder.github"
     static let account = "token"
+    /// Optional free Groq key for smarter AI search (stays on this device).
+    static let groqAccount = "groq-key"
 
-    static func save(_ value: String) -> Bool {
-        delete()
+    static func save(_ value: String, account: String = Keychain.account) -> Bool {
+        delete(account: account)
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -18,7 +20,7 @@ enum Keychain {
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
-    static func read() -> String? {
+    static func read(account: String = Keychain.account) -> String? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -33,7 +35,7 @@ enum Keychain {
     }
 
     @discardableResult
-    static func delete() -> Bool {
+    static func delete(account: String = Keychain.account) -> Bool {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
         return SecItemDelete(q as CFDictionary) == errSecSuccess
     }
