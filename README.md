@@ -4,6 +4,20 @@ Paste or share **any app link** and IPA Finder finds a **legit, sideloadable IPA
 
 Bundle id `com.bobbymedia.ipafinder` · iOS 16+ · unsigned IPA for AltStore / SideStore / Sideloadly · Bobby Media Co.
 
+## Ask AI (v1.1)
+
+The Find tab starts with a big **Ask AI: what app do you need?** box. Type a need in plain words (`free video editor`, `Spotify-like music app`, `ad-free YouTube player`) or paste a link and press Return – it searches on its own:
+
+- **Links** go through the resolver described below.
+- **Plain text** is turned into search queries (and named apps) by the AI engine, then searched **in parallel** across GitHub (repos with `.ipa` releases and repos with iOS source), the 12 trusted AltStore/SideStore sources, F-Droid (Flutter / React Native apps that can be built for iPhone) and the iTunes lookup (names the official App Store app).
+- Results are ranked **ready IPA → can be built → official App Store only**. Each shows a one-line explanation, stars, last update and size, with Download / Build buttons. Progress is live ("Searching GitHub… AltStore sources… found 6").
+
+AI engines, all free, tried in this order: **Groq** (only if you paste a free key in Settings → Ask AI search), **Apple on-device Foundation Models** (iOS 26+ with Apple Intelligence), then the **built-in keyword + synonym engine** (always on, offline). Engine answers are sanitised, and the built-in queries are merged in as a safety net.
+
+Safety: requests for cracked / modded / tweaked / "premium unlocked" apps are refused without any network call; repos and sources with those words, SDKs/libraries, repos without a licence (for IPAs) and native-Android-only apps are filtered out.
+
+Code: `Shared/Core/{QueryPlan,KeywordExpander,SmartSearch,SmartModels,FDroidSearch}.swift`, `IPAFinder/App/AIEngines.swift`, `IPAFinder/Views/SmartViews.swift`; tests in `Tests/IPAFinderCoreTests/SmartSearchTests.swift`. Try it from a terminal: `swift run ipafinder-probe --ask "free video editor"`.
+
 ## What each link does
 
 | You paste | IPA Finder does |
