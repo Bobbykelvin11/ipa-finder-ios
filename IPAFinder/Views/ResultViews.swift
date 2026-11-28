@@ -160,9 +160,6 @@ struct BuildOptionCard: View {
     let option: BuildOption
     @State private var scheme = ""
     @State private var showAdvanced = false
-    @State private var starting = false
-    @State private var error: String?
-    @State private var needToken = false
 
     var body: some View {
         Card {
@@ -187,6 +184,23 @@ struct BuildOptionCard: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .font(.caption.weight(.semibold))
+            BuildActionView(option: option, scheme: scheme)
+        }
+    }
+}
+
+/// The "Build IPA" button with its token check, errors and caption. Used by the link results and the AI results.
+struct BuildActionView: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var builds: BuildManager
+    let option: BuildOption
+    var scheme: String = ""
+    @State private var starting = false
+    @State private var error: String?
+    @State private var needToken = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
             Button {
                 guard model.hasToken else { needToken = true; return }
                 starting = true; error = nil

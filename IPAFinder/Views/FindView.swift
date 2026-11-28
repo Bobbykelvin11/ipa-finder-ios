@@ -8,7 +8,7 @@ struct FindView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    inputCard
+                    AskAICard(focused: $focused)
                     if model.isResolving {
                         Card {
                             HStack(spacing: 12) {
@@ -18,6 +18,8 @@ struct FindView: View {
                                 Button("Stop") { model.cancelResolve() }.font(.subheadline.weight(.semibold))
                             }
                         }
+                    } else if let s = model.smart {
+                        SmartResultsView(snapshot: s)
                     } else if let r = model.result {
                         ResultView(result: r)
                     } else {
@@ -32,61 +34,19 @@ struct FindView: View {
         }
     }
 
-    var inputCard: some View {
-        Card(padding: 16) {
-            HStack(spacing: 10) {
-                AppIconView(url: nil, systemName: "shippingbox.fill", size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Paste any app link").font(.headline)
-                    Text("GitHub, App Store, Google Play, a website, an AltStore source – or just type the app's name.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            TextField("https://github.com/… or app name", text: $model.input, axis: .vertical)
-                .lineLimit(1...4)
-                .font(.title3)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-                .submitLabel(.search)
-                .focused($focused)
-                .onSubmit { model.resolve() }
-                .padding(14)
-                .background(Theme.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.green.opacity(focused ? 0.8 : 0.25), lineWidth: 1.5))
-                .overlay(alignment: .topTrailing) {
-                    if !model.input.isEmpty {
-                        Button { model.input = ""; model.result = nil } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }.padding(10)
-                    }
-                }
-            HStack(spacing: 10) {
-                PasteButton(payloadType: String.self) { strings in
-                    guard let s = strings.first else { return }
-                    Task { @MainActor in
-                        model.input = s.trimmingCharacters(in: .whitespacesAndNewlines)
-                        model.resolve()
-                    }
-                }
-                .tint(Theme.green)
-                .labelStyle(.titleAndIcon)
-                .buttonBorderShape(.capsule)
-                Button {
-                    focused = false
-                    model.resolve()
-                } label: {
-                    Label("Find IPA", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(model.input.trimmingCharacters(in: .whitespaces).isEmpty || model.isResolving)
-            }
-        }
-    }
-
     var examples: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WHAT YOU CAN PASTE").font(.caption.weight(.bold)).foregroundStyle(.secondary).padding(.leading, 4)
+            Text("TRY ASKING").font(.caption.weight(.bold)).foregroundStyle(.secondary).padding(.leading, 4)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 8) {
+                ForEach(AskAICard.samples, id: \.self) { t in
+                    Button { focused = false; model.ask(t) } label: {
+                        Text(t).font(.footnote.weight(.semibold)).foregroundStyle(Theme.green)
+                            .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: .infinity)
+                            .background(Theme.green.opacity(0.12), in: Capsule())
+                    }.buttonStyle(.plain)
+                }
+            }
+            Text("OR PASTE A LINK").font(.caption.weight(.bold)).foregroundStyle(.secondary).padding(.leading, 4)
             Card {
                 ExampleRow(icon: "chevron.left.forwardslash.chevron.right", title: "GitHub repo or release",
                            text: "Gets the IPA from Releases, or builds one from the iOS source code.", sample: "https://github.com/ish-app/ish")

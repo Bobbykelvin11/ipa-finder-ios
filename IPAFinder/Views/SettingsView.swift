@@ -23,6 +23,37 @@ struct SettingsView: View {
                     Text("Builds run in your own free GitHub repo \(model.factory.owner)/\(model.factory.repo). The token also raises GitHub's search limit from 60 to 5,000 lookups an hour.")
                 }
 
+                Section {
+                    let apple = AIEngines.appleStatus()
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: apple.ok ? "checkmark.seal.fill" : "circle.dashed").foregroundStyle(apple.ok ? Theme.green : .secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Apple on-device AI").font(.body.weight(.semibold))
+                            Text(apple.text).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.green)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Built-in keywords").font(.body.weight(.semibold))
+                            Text("Always on, works offline: removes filler words, adds synonyms and understands \"like <app>\".")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    NavigationLink { GroqKeyView() } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: model.hasGroqKey ? "checkmark.seal.fill" : "key.horizontal").foregroundStyle(model.hasGroqKey ? Theme.green : .orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Groq key (optional)").font(.body.weight(.semibold))
+                                Text(model.hasGroqKey ? "Saved – smarter queries are on" : "Free key for smarter queries")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: { Text("Ask AI search") } footer: {
+                    Text("The Find tab's Ask AI box uses Groq if you add a key, otherwise Apple's on-device model, otherwise the built-in keywords. None of it costs anything.")
+                }
+
                 Section("Factory repo") {
                     LabeledContent("Owner") {
                         TextField("owner", text: $model.factory.owner).multilineTextAlignment(.trailing)
@@ -75,6 +106,66 @@ struct SettingsView: View {
         if Blocklist.isBlocked(url: u) { newSource = "That source shares cracked apps – not allowed"; return }
         model.sources.append(AltSourceRef(name: u.host ?? "Source", url: u))
         newSource = ""
+    }
+}
+
+/// Optional free Groq key: steps, save, test, remove.
+struct GroqKeyView: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.openURL) private var openURL
+    @State private var key = ""
+    @State private var checking = false
+    @State private var status: (ok: Bool, text: String)?
+
+    var body: some View {
+        Form {
+            Section {
+                Step(n: 1, text: "Tap the button, then sign in to Groq with Google or email. The free plan needs no credit card.")
+                Button { openURL(URL(string: "https://console.groq.com/keys")!) } label: { Label("Open console.groq.com/keys", systemImage: "safari") }
+                    .buttonStyle(PrimaryButtonStyle()).listRowSeparator(.hidden)
+                Step(n: 2, text: "Tap Create API Key, name it \"IPA Finder\" and copy the key (it starts with gsk_).")
+                Step(n: 3, text: "Paste it below and tap Save & test.")
+            } header: { Text("Get a free key") }
+            Section {
+                SecureField("gsk_…", text: $key)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button {
+                    model.saveGroqKey(key); key = ""
+                    checking = true; status = nil
+                    Task {
+                        switch await model.testGroqKey() {
+                        case .success: status = (true, "Works – Ask AI will use Groq first.")
+                        case .failure(let e): status = (false, e.localizedDescription)
+                        }
+                        checking = false
+                    }
+                } label: {
+                    HStack { if checking { ProgressView() }; Text("Save & test") }
+                }
+                .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || checking)
+                if model.hasGroqKey {
+                    Button("Test saved key") {
+                        checking = true; status = nil
+                        Task {
+                            switch await model.testGroqKey() {
+                            case .success: status = (true, "Works – Ask AI will use Groq first.")
+                            case .failure(let e): status = (false, e.localizedDescription)
+                            }
+                            checking = false
+                        }
+                    }.disabled(checking)
+                    Button("Remove key", role: .destructive) { model.deleteGroqKey(); status = nil }
+                }
+                if let status {
+                    Label(status.text, systemImage: status.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(status.ok ? Theme.green : .orange).font(.footnote)
+                }
+            } header: { Text("Your key") } footer: {
+                Text("Stored only in this iPhone's Keychain. When it's on, the words you type in Ask AI (never your files or token) are sent to Groq to turn them into search terms. Remove the key to stop that.")
+            }
+        }
+        .navigationTitle("Groq key")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
