@@ -2,39 +2,16 @@ import SwiftUI
 
 struct HistoryView: View {
     @EnvironmentObject var history: HistoryStore
-    @EnvironmentObject var downloads: DownloadManager
     @EnvironmentObject var model: AppModel
-    @State private var share: ShareItem?
     @State private var confirmClear = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if downloads.files.isEmpty {
-                        Text("Downloaded IPAs appear here and in the Files app → On My iPhone → IPA Finder → IPAs.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    ForEach(downloads.files, id: \.self) { f in
-                        Button { share = ShareItem(url: f) } label: {
-                            HStack {
-                                Image(systemName: "shippingbox.fill").foregroundStyle(Theme.green)
-                                VStack(alignment: .leading) {
-                                    Text(f.lastPathComponent).font(.subheadline).foregroundStyle(.primary).lineLimit(1)
-                                    Text(size(f)).font(.caption2).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.green)
-                            }
-                        }
-                    }
-                    .onDelete { idx in idx.map { downloads.files[$0] }.forEach(downloads.delete) }
-                } header: { Text("Downloaded IPAs") }
-
-                Section {
                     if history.items.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
                     ForEach(history.items) { item in
-                        Button { model.resolve(item.input) } label: { HistoryRow(item: item) }
+                        Button { model.ask(item.input) } label: { HistoryRow(item: item) }
                     }
                     .onDelete { history.remove(at: $0) }
                 } header: {
@@ -46,17 +23,10 @@ struct HistoryView: View {
                 }
             }
             .navigationTitle("History")
-            .sheet(item: $share) { ActivityView(items: [$0.url]) }
             .confirmationDialog("Clear history?", isPresented: $confirmClear) {
                 Button("Clear history", role: .destructive) { history.clear() }
             }
-            .onAppear { downloads.refresh() }
         }
-    }
-
-    func size(_ u: URL) -> String {
-        let s = (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        return Int64(s).fileSize
     }
 }
 

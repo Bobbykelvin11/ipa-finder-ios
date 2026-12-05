@@ -226,7 +226,7 @@ struct SmartHitCard: View {
                 if let b = hit.build { BuildActionView(option: b) }
             case .officialStore:
                 if let u = hit.storeURL {
-                    Button { openURL(u) } label: { Label("Open in the App Store", systemImage: "arrow.up.right.square") }
+                    Button { openURL(u) } label: { Label("View App Store page", systemImage: "doc.text.magnifyingglass") }
                         .buttonStyle(SecondaryButtonStyle())
                 }
             }

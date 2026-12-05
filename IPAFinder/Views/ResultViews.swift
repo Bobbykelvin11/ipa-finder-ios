@@ -99,58 +99,37 @@ struct CandidateCard: View {
     }
 }
 
-/// Download / Share / Save to Files / Open in AltStore / SideStore.
+/// Download inside the app (with live progress), then Open in… / Save to Files. Pages open in the in-app browser.
 struct CandidateActions: View {
     @EnvironmentObject var downloads: DownloadManager
-    @EnvironmentObject var history: HistoryStore
+    @EnvironmentObject var model: AppModel
     @Environment(\.openURL) private var openURL
     let candidate: IPACandidate
-    @State private var share: ShareItem?
-    @State private var export: ShareItem?
+    @State private var tokenSheet = false
 
     var body: some View {
-        let local = downloads.localFile(for: candidate)
-        VStack(spacing: 8) {
-            if let p = downloads.progress[candidate.downloadURL] {
-                HStack {
-                    ProgressView(value: p).tint(Theme.green)
-                    Text("\(Int(p * 100))%").font(.caption.monospacedDigit()).frame(width: 40)
-                    Button { downloads.cancel(candidate) } label: { Image(systemName: "xmark.circle.fill") }.foregroundStyle(.secondary)
-                }
-            } else if let local {
-                HStack(spacing: 8) {
-                    Button { share = ShareItem(url: local) } label: { Label("Share / Install", systemImage: "square.and.arrow.up") }
-                        .buttonStyle(PrimaryButtonStyle())
-                    Button { export = ShareItem(url: local) } label: { Label("Save to Files", systemImage: "folder") }
-                        .buttonStyle(SecondaryButtonStyle())
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            if let item = downloads.item(for: candidate), item.state != .cancelled || item.resumable {
+                DownloadStatusView(item: item)
             } else {
-                Button {
-                    Task {
-                        if let file = try? await downloads.download(candidate) {
-                            history.add(HistoryItem(kind: .downloaded, title: candidate.name, input: candidate.downloadURL.absoluteString,
-                                                    candidate: candidate, localFileName: file.lastPathComponent))
-                        }
+                HStack(spacing: 8) {
+                    Button {
+                        if candidate.needsToken && !model.hasToken { tokenSheet = true } else { downloads.start(candidate) }
+                    } label: { Label(candidate.kind == .ipa ? "Download IPA" : "Download & unzip", systemImage: "arrow.down.circle.fill") }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(candidate.expired == true)
+                    if let page = candidate.pageURL {
+                        Button { openURL(page) } label: { Image(systemName: "doc.text.magnifyingglass") }
+                            .buttonStyle(SecondaryButtonStyle()).frame(width: 54)
                     }
-                } label: { Label("Download IPA", systemImage: "arrow.down.circle.fill") }
-                    .buttonStyle(PrimaryButtonStyle())
-            }
-            if let e = downloads.errors[candidate.downloadURL] {
-                Text(e).font(.caption).foregroundStyle(.red)
-            }
-            HStack(spacing: 8) {
-                Button { if let u = AppModel.altStoreURL(candidate) { openURL(u) } } label: { Label("AltStore", systemImage: "arrow.up.forward.app") }
-                    .buttonStyle(SecondaryButtonStyle())
-                Button { if let u = AppModel.altStoreURL(candidate, scheme: "sidestore") { openURL(u) } } label: { Label("SideStore", systemImage: "arrow.up.forward.app") }
-                    .buttonStyle(SecondaryButtonStyle())
-                if let page = candidate.pageURL {
-                    Button { openURL(page) } label: { Image(systemName: "safari") }
-                        .buttonStyle(SecondaryButtonStyle()).frame(width: 54)
                 }
+                if candidate.expired == true { Text("This Actions build has expired.").font(.caption).foregroundStyle(.secondary) }
+                else if candidate.needsToken && !model.hasToken { Text(GitHubIPAFinder.tokenNote).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .sheet(item: $share) { item in ActivityView(items: [item.url]) }
-        .sheet(item: $export) { item in ExportPicker(url: item.url) }
+        .sheet(isPresented: $tokenSheet) {
+            NavigationStack { TokenSetupView(onDone: { tokenSheet = false; downloads.start(candidate) }) }.inAppBrowser()
+        }
     }
 }
 
@@ -224,7 +203,7 @@ struct BuildActionView: View {
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .sheet(isPresented: $needToken) {
-            NavigationStack { TokenSetupView(onDone: { needToken = false }) }
+            NavigationStack { TokenSetupView(onDone: { needToken = false }) }.inAppBrowser()
         }
     }
 }
@@ -235,7 +214,7 @@ struct RelatedRow: View {
     let link: RelatedLink
     var body: some View {
         Button {
-            if link.kind == .repo { model.resolve(link.url.absoluteString) } else { openURL(link.url) }
+            if link.kind == .repo { model.ask(link.url.absoluteString) } else { openURL(link.url) }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: link.kind == .appStore ? "applelogo" : link.kind == .repo ? "chevron.left.forwardslash.chevron.right" : "globe")
