@@ -26,6 +26,8 @@ final class BuildManager: ObservableObject {
     @Published private(set) var jobs: [BuildJob] = Storage.load([BuildJob].self, "builds.json") ?? []
     private var pollTask: Task<Void, Never>?
     var history: HistoryStore?
+    /// Finished builds download their IPA into the app straight away.
+    weak var downloads: DownloadManager?
     var tokenProvider: () -> String? = { Keychain.read() }
     var configProvider: () -> FactoryConfig = { FactoryConfig() }
 
@@ -93,7 +95,8 @@ final class BuildManager: ObservableObject {
                     if run.succeeded, let ipa = try await c.builtIPA(buildID: job.id, name: job.title) {
                         update(job.id) { $0.ipa = ipa; $0.current = "IPA ready" }
                         history?.add(HistoryItem(kind: .built, title: job.title, input: job.option.repoURL.absoluteString, candidate: ipa, runURL: run.htmlURL))
-                        notify("✅ \(job.title) IPA is ready", "Open IPA Finder to download it.")
+                        downloads?.start(ipa, title: job.title)
+                        notify("✅ \(job.title) IPA is ready", "IPA Finder is downloading it now – it'll be in the Downloads tab.")
                     } else {
                         let why = run.succeeded ? "The build finished but no IPA was attached." :
                             (p.failedStep.map { "Failed at: \($0)." } ?? "The build \(run.conclusion ?? "failed").")
