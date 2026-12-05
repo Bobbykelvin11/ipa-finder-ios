@@ -28,7 +28,7 @@ public enum LinkKind: Codable, Hashable, Sendable {
 }
 
 public enum CandidateSource: String, Codable, Hashable, Sendable {
-    case githubRelease, altSource, directLink, webpage, factoryBuild
+    case githubRelease, altSource, directLink, webpage, factoryBuild, repoFile, actionsArtifact
 
     public var label: String {
         switch self {
@@ -37,6 +37,8 @@ public enum CandidateSource: String, Codable, Hashable, Sendable {
         case .directLink: return "Direct link"
         case .webpage: return "Official website"
         case .factoryBuild: return "Built by IPA Factory"
+        case .repoFile: return "File in the repo"
+        case .actionsArtifact: return "GitHub Actions build"
         }
     }
 }
@@ -71,13 +73,33 @@ public struct IPACandidate: Codable, Hashable, Identifiable, Sendable {
     public var bundleID: String?
     public var published: String?
     public var iconURL: URL?
+    /// nil / .ipa = a plain IPA. .zip = a zip that should contain an IPA. .artifact = a GitHub Actions artifact (zip, needs a token).
+    public var container: IPAContainer?
+    /// Set for Actions artifacts that have expired.
+    public var expired: Bool?
+
+    public var kind: IPAContainer { container ?? .ipa }
+    public var needsToken: Bool { kind == .artifact }
 
     public init(name: String, version: String? = nil, fileName: String, downloadURL: URL, sizeBytes: Int64? = nil,
                 source: CandidateSource, sourceLabel: String, trust: Trust, pageURL: URL? = nil,
-                bundleID: String? = nil, published: String? = nil, iconURL: URL? = nil) {
+                bundleID: String? = nil, published: String? = nil, iconURL: URL? = nil, container: IPAContainer? = nil,
+                expired: Bool? = nil) {
         self.name = name; self.version = version; self.fileName = fileName; self.downloadURL = downloadURL
         self.sizeBytes = sizeBytes; self.source = source; self.sourceLabel = sourceLabel; self.trust = trust
         self.pageURL = pageURL; self.bundleID = bundleID; self.published = published; self.iconURL = iconURL
+        self.container = container; self.expired = expired
+    }
+}
+
+public enum IPAContainer: String, Codable, Hashable, Sendable {
+    case ipa, zip, artifact
+    public var label: String {
+        switch self {
+        case .ipa: return "IPA"
+        case .zip: return "ZIP with IPA"
+        case .artifact: return "Actions artifact"
+        }
     }
 }
 

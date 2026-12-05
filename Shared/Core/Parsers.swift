@@ -41,7 +41,7 @@ public struct GHRelease: Decodable, Hashable, Sendable {
 public struct GHSearch: Decodable, Sendable { public var total_count: Int?; public var items: [GHRepo] }
 
 public struct GHTree: Decodable, Sendable {
-    public struct Entry: Decodable, Sendable { public var path: String; public var type: String }
+    public struct Entry: Decodable, Sendable { public var path: String; public var type: String; public var size: Int64? }
     public var tree: [Entry]
     public var truncated: Bool?
 }
