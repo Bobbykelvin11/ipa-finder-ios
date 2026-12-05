@@ -6,10 +6,15 @@ options:
   createIntermediateGroups: true
   groupSortPosition: top
 
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    from: 0.9.19
+
 settings:
   base:
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_VERSION: "5.10"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
@@ -28,6 +33,7 @@ targets:
           - "Info.plist"
       - path: Shared
     dependencies:
+      - package: ZIPFoundation
       - target: IPAFinderShare
         embed: true
         codeSign: false
@@ -49,7 +55,7 @@ targets:
       - path: ShareExtension
         excludes:
           - "Info.plist"
-      - path: Shared
+      - path: Shared/Core
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bobbymedia.ipafinder.share

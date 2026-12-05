@@ -1,8 +1,23 @@
 # IPA Finder (iOS)
 
-Paste or share **any app link** and IPA Finder finds a **legit, sideloadable IPA** – or **builds one from open source** with your free [IPA Factory](https://github.com/Bobbykelvin11/ipa-factory) on GitHub Actions. Download it to Files, share it, or open it in AltStore / SideStore.
+Paste or share **any app link** and IPA Finder finds a **legit, sideloadable IPA** – or **builds one from open source** with your free [IPA Factory](https://github.com/Bobbykelvin11/ipa-factory) on GitHub Actions. Everything downloads **inside the app** (live log, progress, speed, cancel / resume) into Files; then Open in… AltStore / SideStore or send it to Sideloadly.
 
 Bundle id `com.bobbymedia.ipafinder` · iOS 16+ · unsigned IPA for AltStore / SideStore / Sideloadly · Bobby Media Co.
+
+## Downloads inside the app + any GitHub link (v1.2)
+
+Paste a link in Find or Downloads, or share it to IPA Finder from Safari / GitHub – the download starts by itself and you watch every step: `Checking GitHub releases…` → `Found iSH.ipa (4.6 MB) in builds/813` → progress bar, size, speed, time left → `Saved iSH.ipa`. IPA Finder never sends you to Safari, the App Store or another app to download: files come through a background `URLSession` (keeps going when you switch apps, Cancel keeps the partial file so Resume continues), are checked to be real IPAs, and land in `Documents/IPAs` (Files → On My iPhone → IPA Finder). The **Downloads** tab lists them with size, Open in… (share sheet → AltStore / SideStore / AirDrop), Save to Files and delete. Web pages (build logs, token page, App Store pages) open in an in-app browser sheet; links to other apps are ignored.
+
+**Any GitHub link** – repo, `/releases`, a release tag, a `releases/download/…/x.ipa` asset, a `blob/` or `raw/` .ipa, `raw.githubusercontent.com`, an Actions run or an artifact – goes through `GitHubIPAFinder` in this order:
+
+1. **Release assets** – the tag you linked, else the latest stable release, then the others: iPhone `.ipa` files (tvOS / macOS / visionOS builds and `dSYM` zips skipped) and `.zip` assets that contain an IPA (unzipped in the app with ZIPFoundation).
+2. **Files in the repo** – the recursive tree is scanned for `.ipa` / `.ipa.zip`, downloaded via the raw link.
+3. **Blob / raw links** are converted to direct downloads.
+4. **GitHub Actions artifacts** of the latest successful runs (logs / test results skipped). GitHub only serves these to signed-in users, so they need the GitHub token from Settings (a fine-grained token can read public repos); the app gets the signed link and unzips the IPA (or re-packs a bare `.app` into `Payload/`).
+
+One clear file → downloads straight away; several (e.g. Free + Pro in one release) → a picker with version and size. Nothing on GitHub → the normal resolver (other sources, **Build IPA** with IPA Factory). Finished factory builds now download their IPA automatically. The token also lifts GitHub's 60-requests-an-hour limit; when that limit is hit the app says so.
+
+Code: `Shared/Core/{GitHubLink,GitHubIPAFinder}.swift`, `Shared/Zip/IPAExtractor.swift`, `IPAFinder/App/DownloadManager.swift`, `IPAFinder/Views/{DownloadViews,InAppBrowser}.swift`. Try: `swift run ipafinder-probe --github https://github.com/ish-app/ish --get`.
 
 ## Ask AI (v1.1)
 
@@ -22,7 +37,7 @@ Code: `Shared/Core/{QueryPlan,KeywordExpander,SmartSearch,SmartModels,FDroidSear
 
 | You paste | IPA Finder does |
 |---|---|
-| GitHub repo / release | Lists `.ipa` assets from Releases. If none and the repo has iOS source (Xcode project/workspace, XcodeGen `project.yml`, Flutter, React Native, `.swiftpm`) → **Build IPA**. |
+| GitHub link (any kind) | Finds the IPA as described above and downloads it. If none and the repo has iOS source (Xcode project/workspace, XcodeGen `project.yml`, Flutter, React Native, `.swiftpm`) → **Build IPA**. |
 | App Store link | iTunes Lookup → name, developer, bundle id. Searches the developer's own GitHub, curated AltStore/SideStore sources, look-alike open-source repos with IPA releases, and open-source alternatives. Explains that App Store apps are FairPlay-encrypted and can't be converted. |
 | Google Play / F-Droid link | Reads F-Droid metadata for the source code. Flutter / React Native with an iOS folder → **Build IPA**; native Android → explains it can't become an iPhone app and searches for an iOS version / alternatives. |
 | Any website | Reads the page title and its `.ipa`, GitHub, App Store and AltStore-source links, then searches by name. |
@@ -39,7 +54,8 @@ Never fetches cracked / decrypted / "++" IPAs – known piracy sites and words a
 ## Layout
 
 - `Shared/Core` – pure Swift resolver (link classifier, GitHub / iTunes / F-Droid / AltStore / HTML parsers, project detector, factory client). Unit-tested with `swift test` (also on Linux).
-- `IPAFinder` – SwiftUI app (Find, Builds, History, Settings).
+- `Shared/Zip` – IPA extractor (ZIPFoundation), app target only.
+- `IPAFinder` – SwiftUI app (Find, Downloads, Builds, History, Settings).
 - `ShareExtension` – share sheet → `ipafinder://open?url=…` (no App Group needed).
 - `Probe` – `swift run ipafinder-probe <link>` live smoke test.
 

@@ -27,7 +27,7 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Unit tests (link classifier, resolver, AI search, project detector, factory client)
+      - name: Unit tests (link classifier, resolver, GitHub IPA finder, unzip, AI search, factory client)
         run: swift test --filter IPAFinderCoreTests 2>&1 | tail -60; test ${PIPESTATUS[0]} -eq 0
 
       - name: Generate AppIcon
@@ -66,6 +66,9 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APPEX/Info.plist" | grep -q com.apple.share-services
           /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes" "$APP/Info.plist" | grep -q ipafinder
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" | grep -qx com.bobbymedia.ipafinder
+          echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"))"
+          ! /usr/libexec/PlistBuddy -c "Print :LSApplicationQueriesSchemes" "$APP/Info.plist" 2>/dev/null
+          ls "$APP/Frameworks" 2>/dev/null || true
           ls -la "$APP"
 
       - name: Package IPA
