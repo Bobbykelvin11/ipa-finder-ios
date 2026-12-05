@@ -9,7 +9,10 @@ struct FindView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     AskAICard(focused: $focused)
-                    if model.isResolving {
+                    if let f = model.fetch {
+                        FetchCard(fetch: f)
+                        if let r = model.result { ResultView(result: r) }
+                    } else if model.isResolving {
                         Card {
                             HStack(spacing: 12) {
                                 ProgressView().tint(Theme.green)
@@ -48,8 +51,8 @@ struct FindView: View {
             }
             Text("OR PASTE A LINK").font(.caption.weight(.bold)).foregroundStyle(.secondary).padding(.leading, 4)
             Card {
-                ExampleRow(icon: "chevron.left.forwardslash.chevron.right", title: "GitHub repo or release",
-                           text: "Gets the IPA from Releases, or builds one from the iOS source code.", sample: "https://github.com/ish-app/ish")
+                ExampleRow(icon: "chevron.left.forwardslash.chevron.right", title: "Any GitHub link",
+                           text: "Repo, release, .ipa file or Actions build: finds the IPA and downloads it right here. No IPA? It can build one from the source.", sample: "https://github.com/ish-app/ish")
                 Divider()
                 ExampleRow(icon: "applelogo", title: "App Store link",
                            text: "Finds the developer's own sideloadable IPA or an open-source version. (App Store apps themselves are encrypted.)", sample: "https://apps.apple.com/us/app/delta-game-emulator/id1048524688")
@@ -70,7 +73,7 @@ struct ExampleRow: View {
     @EnvironmentObject var model: AppModel
     var icon: String, title: String, text: String, sample: String
     var body: some View {
-        Button { model.resolve(sample) } label: {
+        Button { model.ask(sample) } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: icon).font(.headline).foregroundStyle(Theme.green).frame(width: 26)
                 VStack(alignment: .leading, spacing: 3) {
