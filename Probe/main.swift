@@ -1,8 +1,14 @@
 import Foundation
 import IPAFinderCore
+import IPAFinderZip
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 // Live smoke test: swift run ipafinder-probe <link or app name> ...
 // Set GITHUB_TOKEN to avoid GitHub's 60 requests/hour limit.
+setvbuf(stdout, nil, _IOLBF, 0)
+let sharedClient = URLSessionHTTPClient()
 let args = Array(CommandLine.arguments.dropFirst())
 let token = ProcessInfo.processInfo.environment["GITHUB_TOKEN"]
 let resolver = Resolver(http: URLSessionHTTPClient(), githubToken: token)
@@ -25,6 +31,48 @@ Task {
                 print("ipa: \(ipa.fileName) \(ipa.sizeBytes ?? 0) bytes \(ipa.downloadURL)")
             } else { print("ipa: none") }
         } catch { print("error:", error.localizedDescription) }
+        sem.signal(); return
+    }
+    // swift run ipafinder-probe --unzip <zip> – runs the app's IPA extractor on a downloaded zip / artifact
+    if args.first == "--unzip", args.count > 1 {
+        let zip = URL(fileURLWithPath: args[1])
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("probe-unzip-\(UUID().uuidString)")
+        do {
+            let files = try IPAExtractor.extract(zip: zip, into: out, baseName: zip.deletingPathExtension().lastPathComponent)
+            for f in files {
+                let size = (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                print("extracted \(f.path) \(size) B ipa=\(IPAExtractor.isIPA(f))")
+            }
+        } catch { print("unzip error: \(error.localizedDescription)") }
+        sem.signal(); return
+    }
+    // swift run ipafinder-probe --github <github links…> [--get]   (--get downloads the picked file and unzips it like the app)
+    if args.first == "--github" {
+        let get = args.contains("--get")
+        for a in args.dropFirst() where a != "--get" {
+            guard let u = URL(string: a), let link = GitHubLink.parse(u) else { print("not a GitHub link: \(a)"); continue }
+            let finder = GitHubIPAFinder(http: sharedClient, token: token)
+            finder.onLog = { print("  log: " + $0) }
+            print("==== \(a)\n  link: \(link)")
+            let f = await finder.find(link)
+            print("  title: \(f.title) | auto: \(f.autoPick?.fileName ?? "-") | needsToken: \(f.needsToken) | rateLimited: \(f.rateLimited)")
+            for c in f.files.prefix(8) { print("  file [\(c.kind.rawValue)] \(c.fileName) \(c.version ?? "") \(c.sizeBytes.map { "\($0) B" } ?? "") <- \(c.downloadURL)") }
+            for n in f.notes { print("  note: \(n)") }
+            if get, let pick = f.autoPick ?? f.files.first, !pick.needsToken {
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("probe-dl-\(UUID().uuidString)")
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                do {
+                    let (data, resp) = try await URLSession.shared.data(from: pick.downloadURL)
+                    let file = dir.appendingPathComponent(pick.fileName)
+                    try data.write(to: file)
+                    print("  downloaded \(data.count) bytes, HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0), zip: \(IPAExtractor.isZip(file)), ipa: \(IPAExtractor.isIPA(file))")
+                    if pick.kind != .ipa {
+                        let out = try IPAExtractor.extract(zip: file, into: dir.appendingPathComponent("out"), baseName: pick.name)
+                        print("  extracted: " + out.map { "\($0.lastPathComponent) ipa=\(IPAExtractor.isIPA($0))" }.joined(separator: ", "))
+                    }
+                } catch { print("  download error: \(error)") }
+            }
+        }
         sem.signal(); return
     }
     // swift run ipafinder-probe --ask "free video editor"   (GROQ_API_KEY optional)
